@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { paraphraseText } from '../services/api';
 
 const Home = () => {
     const [inputText, setInputText] = useState('');
@@ -20,14 +19,31 @@ const Home = () => {
         setError('');
 
         try {
-            const response = await paraphraseText(inputText, level, mode);
+            // AMBIL TOKEN DARI BROWSER
+            const token = localStorage.getItem('token');
 
-            // Cek di console browser apakah 'changes' ada isinya
+            // KIRIM REQUEST BESERTA TOKEN
+            const response = await axios.post('http://localhost:8000/api/paraphrase', {
+                text: inputText,
+                input_text: inputText, // Ditambahkan berjaga-jaga jika backend meminta nama ini
+                level: level,
+                mode: mode
+            }, {
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'application/json' // WAJIB ADA
+                }
+            });
+
             console.log("Response Data:", response.data.data);
-
             setResult(response.data.data);
         } catch (err) {
-            setError(err.response?.data?.message || 'Terjadi kesalahan pada server.');
+            // Tangkap error jika token tidak valid
+            if (err.response && err.response.status === 401) {
+                setError('Sesi habis (Unauthenticated). Silakan Logout lalu Login kembali.');
+            } else {
+                setError(err.response?.data?.message || 'Terjadi kesalahan pada server.');
+            }
         } finally {
             setLoading(false);
         }
@@ -45,7 +61,8 @@ const Home = () => {
             const res = await axios.post('http://localhost:8000/api/paraphrase/upload', formData, {
                 headers: {
                     'Content-Type': 'multipart/form-data',
-                    Authorization: `Bearer ${token}`
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'application/json'
                 }
             });
             setInputText(res.data.content);
@@ -66,116 +83,125 @@ const Home = () => {
     };
 
     return (
-        <div className="container mt-5">
-            <div className="row">
-                {/* --- SEKSI INPUT --- */}
-                <div className="col-md-6">
-                    <div className="card shadow-sm border-0">
-                        <div className="card-header bg-primary text-white fw-bold">Input Teks Ilmiah</div>
-                        <div className="card-body">
-                            <div className="mb-3">
-                                <label className="form-label small fw-bold">Unggah File (.txt)</label>
-                                <input
-                                    type="file"
-                                    accept=".txt"
-                                    className="form-control form-control-sm"
-                                    onChange={handleFileUpload}
-                                />
+        <div className="container mt-4 mb-5">
+            <div className="text-center mb-5">
+                <h2 className="fw-bold text-dark">Professional <span className="text-primary">Paraphraser</span></h2>
+                <p className="text-muted">Optimalkan teks ilmiah Anda dengan algoritma cerdas.</p>
+            </div>
+
+            <div className="row g-4">
+                <div className="col-lg-6">
+                    <div className="card shadow-sm border-0 h-100">
+                        <div className="card-header bg-white border-bottom py-3">
+                            <h6 className="mb-0 fw-bold text-primary">
+                                <i className="bi bi-pencil-square me-2"></i>Editor Sumber
+                            </h6>
+                        </div>
+                        <div className="card-body p-4">
+                            <div className="mb-4 p-3 bg-light rounded-3 border border-dashed text-center">
+                                <label className="form-label small fw-bold d-block mb-2 text-secondary text-uppercase">Unggah Dokumen (.txt)</label>
+                                <input type="file" accept=".txt" className="form-control form-control-sm shadow-none" onChange={handleFileUpload} />
                             </div>
 
                             <textarea
-                                className="form-control mb-3"
-                                rows="10"
+                                className="form-control mb-3 p-3 shadow-none"
+                                rows="12"
+                                style={{ resize: 'none' }}
                                 value={inputText}
                                 onChange={(e) => setInputText(e.target.value)}
-                                placeholder="Ketik atau tempel teks di sini..."
+                                placeholder="Ketik atau tempel teks ilmiah di sini..."
                             ></textarea>
 
-                            <div className="row g-2">
+                            <div className="row g-3">
                                 <div className="col-md-6">
-                                    <label className="form-label small fw-bold">Level</label>
-                                    <select className="form-select" value={level} onChange={(e) => setLevel(e.target.value)}>
-                                        <option value="ringan">Ringan</option>
-                                        <option value="sedang">Sedang</option>
-                                        <option value="formal">Formal</option>
+                                    <label className="form-label small fw-bold text-muted">Intensitas Perubahan</label>
+                                    <select className="form-select bg-light border-0 shadow-none" value={level} onChange={(e) => setLevel(e.target.value)}>
+                                        <option value="ringan">Ringan (Minimalis)</option>
+                                        <option value="sedang">Sedang (Standard)</option>
+                                        <option value="formal">Formal (Akademis)</option>
                                     </select>
                                 </div>
                                 <div className="col-md-6">
-                                    <label className="form-label small fw-bold">Mode</label>
-                                    <select className="form-select" value={mode} onChange={(e) => setMode(e.target.value)}>
-                                        <option value="rule_based">Rule-Based</option>
-                                        <option value="ai">AI (Gemini)</option>
+                                    <label className="form-label small fw-bold text-muted">Metode Pemrosesan</label>
+                                    <select className="form-select bg-light border-0 shadow-none" value={mode} onChange={(e) => setMode(e.target.value)}>
+                                        <option value="rule_based">Smart Rule-Based</option>
+                                        <option value="ai">AI Engine (Gemini)</option>
                                     </select>
                                 </div>
                             </div>
 
-                            <button className="btn btn-primary w-100 mt-4 fw-bold" onClick={handleParaphrase} disabled={loading}>
+                            <button className="btn btn-primary w-100 mt-4 fw-bold py-3 shadow-sm" onClick={handleParaphrase} disabled={loading}>
                                 {loading ? (
-                                    <>
-                                        <span className="spinner-border spinner-border-sm me-2"></span>
-                                        Memproses...
-                                    </>
-                                ) : 'Parafrase Sekarang'}
+                                    <><span className="spinner-border spinner-border-sm me-2"></span>Sedang Memproses...</>
+                                ) : (
+                                    <>PROSES PARAFRASE SEKARANG</>
+                                )}
                             </button>
                         </div>
                     </div>
                 </div>
 
-                {/* --- SEKSI OUTPUT --- */}
-                <div className="col-md-6">
-                    <div className="card shadow-sm border-0" style={{ minHeight: '435px' }}>
-                        <div className="card-header bg-success text-white fw-bold">Hasil Parafrase</div>
-                        <div className="card-body bg-light">
-                            {error && <div className="alert alert-danger">{error}</div>}
+                <div className="col-lg-6">
+                    <div className="card shadow-sm border-0 h-100">
+                        <div className="card-header bg-white border-bottom py-3">
+                            <h6 className="mb-0 fw-bold text-success">
+                                <i className="bi bi-check2-circle me-2"></i>Hasil Optimasi
+                            </h6>
+                        </div>
+                        <div className="card-body p-4 bg-white d-flex flex-column">
+                            {error && <div className="alert alert-danger border-0 shadow-sm">{error}</div>}
 
                             {result ? (
-                                <div>
-                                    <div className="p-3 bg-white border rounded shadow-sm mb-3" style={{ whiteSpace: 'pre-wrap' }}>
+                                <div className="d-flex flex-column h-100">
+                                    <div className="output-container rounded-3 mb-4 shadow-sm border p-3 bg-light">
                                         {result.output_text}
                                     </div>
 
-                                    {/* SEKSI KOTAK KUNING (BAGIAN YANG DIPERBAIKI) */}
                                     {result.changes && result.changes.length > 0 ? (
-                                        <div className="mt-3">
-                                            <h6 className="small fw-bold">Kata yang diubah:</h6>
+                                        <div className="bg-warning bg-opacity-10 p-4 rounded-3 mb-4 border border-warning border-opacity-25">
+                                            <h6 className="small fw-bold text-dark mb-3">
+                                                <i className="bi bi-info-circle-fill me-2 text-warning"></i>Kosa Kata yang Ditingkatkan:
+                                            </h6>
                                             <div className="d-flex flex-wrap gap-2">
                                                 {result.changes.map((d, i) => (
-                                                    <span key={i} className="badge bg-warning text-dark border">
-                                                        {d.kata_asli} → {d.kata_hasil}
+                                                    <span key={i} className="badge bg-white text-dark border shadow-sm px-3 py-2 fw-normal" style={{borderRadius: '8px'}}>
+                                                        <span className="text-muted">{d.kata_asli}</span>
+                                                        <i className="bi bi-arrow-right mx-2 text-primary"></i>
+                                                        <span className="fw-bold">{d.kata_hasil}</span>
                                                     </span>
                                                 ))}
                                             </div>
                                         </div>
                                     ) : (
                                         mode === 'rule_based' && !loading && (
-                                            <p className="text-muted small mt-2"><i>Tidak ada kata yang ditemukan di database sinonim.</i></p>
+                                            <div className="alert alert-light border small text-muted text-center">
+                                                Teks sudah optimal berdasarkan database sinonim saat ini.
+                                            </div>
                                         )
                                     )}
 
-                                    {mode === 'ai' && (
-                                        <div className="alert alert-info py-2 small mt-2">
-                                            Mode AI melakukan restrukturisasi kalimat secara otomatis.
-                                        </div>
-                                    )}
-
-                                    <div className="mt-4 d-flex gap-2">
-                                        <button className="btn btn-outline-secondary btn-sm" onClick={() => {
+                                    <div className="mt-auto pt-3 d-flex flex-wrap gap-2">
+                                        <button className="btn btn-outline-dark flex-grow-1 fw-bold py-2" onClick={() => {
                                             navigator.clipboard.writeText(result.output_text);
                                             alert('Teks berhasil disalin!');
                                         }}>
-                                            Salin Teks
+                                            <i className="bi bi-clipboard me-2"></i>Salin Teks
                                         </button>
-                                        <button className="btn btn-success btn-sm" onClick={downloadTxt}>
-                                            Unduh .TXT
+                                        <button className="btn btn-success flex-grow-1 fw-bold py-2" onClick={downloadTxt}>
+                                            <i className="bi bi-download me-2"></i>Download TXT
                                         </button>
-                                        <button className="btn btn-danger btn-sm" onClick={() => window.print()}>
-                                            Cetak / PDF
+                                        <button className="btn btn-outline-primary fw-bold py-2 px-3" onClick={() => window.print()}>
+                                            <i className="bi bi-printer"></i>
                                         </button>
                                     </div>
                                 </div>
                             ) : (
-                                <div className="text-center mt-5 text-muted">
-                                    <p>Hasil akan muncul di sini setelah diproses.</p>
+                                <div className="flex-grow-1 d-flex flex-column justify-content-center align-items-center text-center text-muted py-5">
+                                    <div className="bg-light rounded-circle p-4 mb-3">
+                                        <i className="bi bi-stars fs-1 text-primary"></i>
+                                    </div>
+                                    <p className="fw-bold mb-1">Siap untuk Memulai?</p>
+                                    <p className="small px-4 text-muted">Hasil parafrase Anda akan tampil secara otomatis di area ini setelah Anda menekan tombol proses.</p>
                                 </div>
                             )}
                         </div>

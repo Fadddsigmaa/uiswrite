@@ -19,18 +19,25 @@ class ParaphraseController extends Controller
 
     public function index()
     {
+        // Menggunakan get() agar mengembalikan array murni untuk tabel di frontend
         $history = Paraphrase::where('user_id', auth()->id())
             ->orderBy('created_at', 'desc')
-            ->paginate(10);
+            ->get();
 
         return response()->json([
             'success' => true,
-            'data' => $history
+            'data'    => $history
         ]);
     }
 
     public function store(Request $request)
     {
+        $request->validate([
+            'input_text' => 'required|min:20',
+            'level' => 'required',
+            'mode' => 'required'
+        ]);
+
         try {
             $result = $this->paraphraseService->paraphrase(
                 $request->input_text,
@@ -39,20 +46,19 @@ class ParaphraseController extends Controller
             );
 
             $paraphrase = Paraphrase::create([
-                'user_id' => auth()->id(),
-                'input_text' => $request->input_text,
+                'user_id'     => auth()->id(),
+                'input_text'  => $request->input_text,
                 'output_text' => $result['output_text'],
-                'level' => $request->level,
-                'mode' => $request->mode,
+                'level'       => $request->level,
+                'mode'        => $request->mode,
             ]);
 
-            // Simpan detail perubahan ke database
             if (!empty($result['changes'])) {
                 foreach ($result['changes'] as $change) {
                     ParaphraseDetail::create([
                         'paraphrase_id' => $paraphrase->id,
-                        'kata_asli' => $change['kata_asli'],
-                        'kata_hasil' => $change['kata_hasil'],
+                        'kata_asli'     => $change['kata_asli'],
+                        'kata_hasil'    => $change['kata_hasil'],
                     ]);
                 }
             }
@@ -60,71 +66,57 @@ class ParaphraseController extends Controller
             return response()->json([
                 'success' => true,
                 'data' => [
-                    'id' => $paraphrase->id,
+                    'id'          => $paraphrase->id,
                     'output_text' => $result['output_text'],
-                    'changes' => $result['changes'] ?? [],
-                    'mode' => $request->mode
+                    'changes'     => $result['changes'] ?? [],
+                    'mode'        => $request->mode
                 ]
             ]);
 
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Gagal memproses parafrase: ' . $e->getMessage()
+                'message' => 'Error: ' . $e->getMessage()
             ], 500);
         }
     }
 
     public function uploadTxt(Request $request)
     {
-        $request->validate([
-            'file' => 'required|mimes:txt|max:2048',
-        ]);
+        $request->validate(['file' => 'required|mimes:txt|max:2048']);
 
         if ($request->file('file')) {
             $file = $request->file('file');
             $content = file_get_contents($file->getRealPath());
-
             return response()->json([
                 'success' => true,
                 'content' => $content,
                 'message' => 'File berhasil dibaca'
             ]);
         }
-
         return response()->json(['success' => false, 'message' => 'Gagal mengunggah file'], 400);
     }
 
     public function show($id)
-{
-    // Mengambil data paraphrase beserta rincian kata yang diubah (details)
-    $paraphrase = Paraphrase::with('details')
-        ->where('user_id', auth()->id())
-        ->find($id);
-
-    if (!$paraphrase) {
-        return response()->json(['success' => false, 'message' => 'Data tidak ditemukan'], 404);
-    }
-
-    return response()->json([
-        'success' => true,
-        'data' => $paraphrase
-    ]);
-}
-
-    public function destroy($id)
     {
-        $paraphrase = Paraphrase::where('user_id', auth()->id())->find($id);
+        $paraphrase = Paraphrase::with('details')
+            ->where('user_id', auth()->id())
+            ->find($id);
 
         if (!$paraphrase) {
             return response()->json(['success' => false, 'message' => 'Data tidak ditemukan'], 404);
         }
 
-        $paraphrase->delete();
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Riwayat berhasil dihapus'
-        ]);
+        return response()->json(['success' => true, 'data' => $paraphrase]);
     }
-} // <--- Pastikan kurung kurawal penutup class ini ada di paling bawah
+
+    public function destroy($id)
+    {
+        $paraphrase = Paraphrase::where('user_id', auth()->id())->find($id);
+        if (!$paraphrase) {
+            return response()->json(['success' => false, 'message' => 'Data tidak ditemukan'], 404);
+        }
+        $paraphrase->delete();
+        return response()->json(['success' => true, 'message' => 'Riwayat berhasil dihapus']);
+    }
+}

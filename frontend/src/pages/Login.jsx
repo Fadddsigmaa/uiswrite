@@ -11,7 +11,7 @@ const Login = () => {
         e.preventDefault();
         try {
             const res = await axios.post('http://localhost:8000/api/login', { email, password });
-            localStorage.setItem('token', res.data.access_token);
+            localStorage.setItem('token', res.data.token);
             localStorage.setItem('user', JSON.stringify(res.data.user));
             alert('Login Berhasil');
             window.location.href = '/'; // Refresh agar header terupdate

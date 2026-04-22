@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
@@ -15,8 +15,11 @@ const HistoryDetail = () => {
                 const res = await axios.get(`http://localhost:8000/api/paraphrase/${id}`, {
                     headers: { Authorization: `Bearer ${token}` }
                 });
-                setData(res.data.data);
+                if (res.data.success) {
+                    setData(res.data.data);
+                }
             } catch (err) {
+                console.error("Gagal memuat detail", err);
                 alert("Data tidak ditemukan");
                 navigate('/history');
             } finally {
@@ -26,54 +29,70 @@ const HistoryDetail = () => {
         fetchDetail();
     }, [id, navigate]);
 
-    if (loading) return <div className="container mt-5 text-center">Memuat Detail...</div>;
+    if (loading) return <div className="container mt-5 text-center"><div className="spinner-border"></div></div>;
     if (!data) return null;
 
     return (
-        <div className="container mt-5 mb-5">
-            <button className="btn btn-outline-secondary mb-4" onClick={() => navigate('/history')}>
-                ← Kembali ke Riwayat
+        <div className="container mt-4 mb-5">
+            <button className="btn btn-sm btn-light mb-3" onClick={() => navigate('/history')}>
+                <i className="bi bi-arrow-left"></i> Kembali ke Riwayat
             </button>
 
-            <div className="row">
-                <div className="col-md-6">
-                    <div className="card shadow-sm mb-4">
-                        <div className="card-header bg-dark text-white fw-bold">Teks Asli</div>
-                        <div className="card-body bg-light" style={{ whiteSpace: 'pre-wrap' }}>
-                            {data.input_text}
-                        </div>
-                    </div>
+            <div className="card shadow-sm border-0 rounded-4 overflow-hidden">
+                <div className="card-header bg-primary text-white p-4">
+                    <h4 className="mb-1">Detail Parafrase</h4>
+                    <p className="mb-0 small opacity-75">
+                        Dibuat pada: {new Date(data.created_at).toLocaleString('id-ID')} | Mode: {data.mode}
+                    </p>
                 </div>
+                <div className="card-body p-4">
+                    <div className="row">
+                        {/* Teks Asli */}
+                        <div className="col-md-6 mb-4">
+                            <label className="fw-bold mb-2 text-muted text-uppercase small">Teks Asli</label>
+                            <div className="p-3 bg-light rounded-3 border" style={{ minHeight: '200px', whiteSpace: 'pre-wrap' }}>
+                                {data.input_text}
+                            </div>
+                        </div>
 
-                <div className="col-md-6">
-                    <div className="card shadow-sm border-success mb-4">
-                        <div className="card-header bg-success text-white fw-bold">Hasil Parafrase</div>
-                        <div className="card-body">
-                            <div className="p-3 bg-white border rounded mb-3" style={{ whiteSpace: 'pre-wrap' }}>
+                        {/* Teks Hasil */}
+                        <div className="col-md-6 mb-4">
+                            <label className="fw-bold mb-2 text-primary text-uppercase small">Hasil Parafrase</label>
+                            <div className="p-3 bg-white rounded-3 border border-primary" style={{ minHeight: '200px', whiteSpace: 'pre-wrap' }}>
                                 {data.output_text}
                             </div>
-
-                            {/* Tampilkan Kotak Kuning dari Riwayat */}
-                            {data.details && data.details.length > 0 && (
-                                <div className="mt-3">
-                                    <h6 className="small fw-bold">Kata yang diubah:</h6>
-                                    <div className="d-flex flex-wrap gap-2">
-                                        {data.details.map((d, i) => (
-                                            <span key={i} className="badge bg-warning text-dark border">
-                                                {d.kata_asli} → {d.kata_hasil}
-                                            </span>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            <div className="mt-4 pt-3 border-top">
-                                <p className="small text-muted mb-1">Informasi:</p>
-                                <span className="badge bg-info me-2">Level: {data.level}</span>
-                                <span className="badge bg-secondary">Mode: {data.mode}</span>
-                            </div>
                         </div>
                     </div>
+
+                    {/* Tabel Perubahan Kata (Mapping dari paraphrase_details) */}
+                    {data.details && data.details.length > 0 && (
+                        <div className="mt-4">
+                            <label className="fw-bold mb-2 text-muted text-uppercase small">Perubahan Kata Kunci</label>
+                            <div className="table-responsive">
+                                <table className="table table-sm table-bordered">
+                                    <thead className="table-light">
+                                        <tr>
+                                            <th>Kata Asli</th>
+                                            <th>Diubah Menjadi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {data.details.map((detail, index) => (
+                                            <tr key={index}>
+                                                <td className="text-danger"><s>{detail.kata_asli}</s></td>
+                                                <td className="text-success fw-bold">{detail.kata_hasil}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+                </div>
+                <div className="card-footer bg-white p-3 text-end">
+                    <button className="btn btn-success" onClick={() => window.print()}>
+                        <i className="bi bi-printer me-2"></i> Cetak ke PDF
+                    </button>
                 </div>
             </div>
         </div>

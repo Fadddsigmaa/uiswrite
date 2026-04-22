@@ -3,8 +3,9 @@ import { BrowserRouter as Router, Routes, Route, Link, Navigate } from 'react-ro
 import Home from './pages/Home';
 import History from './pages/History';
 import Login from './pages/Login';
-import Register from './pages/Register'; // Import halaman Register
+import Register from './pages/Register';
 import HistoryDetail from './pages/HistoryDetail';
+import AdminPanel from './pages/AdminPanel';
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -33,14 +34,22 @@ function App() {
     }
   };
 
-  // Helper untuk memproteksi rute
+  // Helper untuk memproteksi rute (Login required)
   const PrivateRoute = ({ children }) => {
-    if (loading) return null; // Tunggu pengecekan token selesai
+    if (loading) return null;
     return isAuthenticated ? children : <Navigate to="/login" />;
+  };
+
+  // Helper khusus Admin (Role admin required)
+  const AdminRoute = ({ children }) => {
+    if (loading) return null;
+    const userData = JSON.parse(localStorage.getItem('user'));
+    return isAuthenticated && userData?.role === 'admin' ? children : <Navigate to="/" />;
   };
 
   return (
     <Router>
+      {/* --- NAVBAR --- */}
       <nav className="navbar navbar-expand-lg navbar-dark bg-dark shadow">
         <div className="container">
           <Link className="navbar-brand fw-bold text-info" to="/">UISWrite</Link>
@@ -58,15 +67,20 @@ function App() {
                   <li className="nav-item">
                     <Link className="nav-link" to="/history">Riwayat</Link>
                   </li>
-                  <li className="nav-item">
-                    <a className="nav-link btn btn-outline-info btn-sm ms-lg-2 px-3" href="http://localhost:8000/admin" target="_blank" rel="noreferrer">
-                      Admin Panel
-                    </a>
-                  </li>
+
+                  {/* HANYA MUNCUL JIKA USER ADALAH ADMIN - DESAIN TOMBOL SUDAH DIPERBAIKI */}
+                  {user?.role === 'admin' && (
+                    <li className="nav-item d-flex align-items-center">
+                      <Link className="btn btn-warning btn-sm ms-lg-3 px-3 fw-bold text-dark rounded-pill" to="/admin">
+                        Admin Panel
+                      </Link>
+                    </li>
+                  )}
+
                   <li className="nav-item ms-lg-3">
                     <div className="d-flex align-items-center">
-                      <span className="text-light small me-2 d-none d-lg-inline">Hai, {user?.name}</span>
-                      <button onClick={handleLogout} className="btn btn-danger btn-sm">Logout</button>
+                      <span className="text-light small me-3 d-none d-lg-inline">Hai, {user?.name}</span>
+                      <button onClick={handleLogout} className="btn btn-danger btn-sm rounded-pill px-3">Logout</button>
                     </div>
                   </li>
                 </>
@@ -76,7 +90,7 @@ function App() {
                     <Link className="nav-link" to="/login">Login</Link>
                   </li>
                   <li className="nav-item">
-                    <Link className="btn btn-info btn-sm px-4 ms-lg-2" to="/register">Daftar</Link>
+                    <Link className="btn btn-info btn-sm px-4 ms-lg-2 rounded-pill" to="/register">Daftar</Link>
                   </li>
                 </>
               )}
@@ -85,13 +99,14 @@ function App() {
         </div>
       </nav>
 
+      {/* --- MAIN CONTENT --- */}
       <main className="py-4 bg-light" style={{ minHeight: '90vh' }}>
         <Routes>
           {/* Rute Publik */}
           <Route path="/login" element={!isAuthenticated ? <Login /> : <Navigate to="/" />} />
           <Route path="/register" element={!isAuthenticated ? <Register /> : <Navigate to="/" />} />
 
-          {/* Rute Terproteksi */}
+          {/* Rute Terproteksi (User Biasa & Admin) */}
           <Route path="/" element={
             <PrivateRoute>
               <Home />
@@ -110,11 +125,19 @@ function App() {
             </PrivateRoute>
           } />
 
-          {/* Fallback: Jika rute tidak ditemukan, lempar ke beranda */}
+          {/* Rute Khusus Admin (Hanya Role Admin) */}
+          <Route path="/admin" element={
+            <AdminRoute>
+              <AdminPanel />
+            </AdminRoute>
+          } />
+
+          {/* Fallback */}
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>
 
+      {/* --- FOOTER --- */}
       <footer className="text-center text-muted py-4 bg-white border-top">
         <small>&copy; 2026 UISWrite - Scientific Text Processor</small>
       </footer>
